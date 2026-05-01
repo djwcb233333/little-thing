@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黄 VS 蓝 · 完整音效</title>
+    <style>
+        body {
+            margin: 0;
+            background: #1a1a2e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+        }
+        #ui {
+            display: flex;
+            gap: 40px;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .health-bar {
+            display: flex;
+            gap: 5px;
+            font-size: 28px;
+            filter: drop-shadow(0 0 6px currentColor);
+        }
+        .yellow-hearts { color: #ffcc00; }
+        .blue-hearts { color: #3399ff; }
+        .vs-text {
+            color: white;
+            font-weight: bold;
+            font-size: 22px;
+            text-shadow: 0 0 8px rgba(255,255,255,0.9);
+            letter-spacing: 3px;
+        }
+        canvas {
+            border: 3px solid #556;
+            box-shadow: 0 0 25px rgba(255,255,255,0.15);
+            background: #0a0a14;
+            display: block;
+        }
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 36px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 0 15px black;
+            pointer-events: none;
+            display: none;
+            z-index: 20;
+        }
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+            align-items: flex-start;
+        }
+        .player-controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .upload-btn {
+            background: #334;
+            color: white;
+            border: 2px solid #667;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        .upload-btn:hover { background: #445; }
+        .small-btn {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        #startBtn {
+            background: #e6b800;
+            color: #000;
+            border: none;
+            padding: 12px 40px;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            letter-spacing: 2px;
+            transition: background 0.2s;
+            align-self: center;
+        }
+        #startBtn:hover { background: #ffcc00; }
+        #startBtn:disabled {
+            background: #666;
+            color: #aaa;
+            cursor: not-allowed;
+        }
+        .file-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: #ccc;
+            font-size: 12px;
+        }
+        .sound-row, .hitfx-row, .borderfx-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div class="health-bar yellow-hearts" id="yellowHearts">❤️❤️❤️❤️❤️</div>
+        <div class="vs-text">VS</div>
+        <div class="health-bar blue-hearts" id="blueHearts">❤️❤️❤️❤️❤️</div>
+    </div>
+    <div style="position: relative;">
+        <canvas id="canvas" width="500" height="500"></canvas>
+        <div id="message"></div>
+    </div>
+
+    <div class="controls">
+        <!-- 黄方控制 -->
+        <div class="player-controls">
+            <div class="file-label">
+                <label for="yellowUpload" class="upload-btn">📁 上传黄方图片</label>
+                <input type="file" id="yellowUpload" accept="image/*" style="display:none;">
+            </div>
+            <div class="sound-row">
+                <div class="file-label">
+                    <label for="yellowHitSound" class="upload-btn small-btn">🔊 受击音效</label>
+                    <input type="file" id="yellowHitSound" accept="audio/*" style="display:none;">
+                </div>
+                <div class="file-label">
+                    <label for="yellowPickupSound" class="upload-btn small-btn">🎵 拾取音效</label>
+                    <input type="file" id="yellowPickupSound" accept="audio/*" style="display:none;">
+                </div>
+            </div>
+            <div class="hitfx-row">
+                <div class="file-label">
+                    <label for="yellowHitImage" class="upload-btn small-btn">🖼 受击特效</label>
+                    <input type="file" id="yellowHitImage" accept="image/*" style="display:none;">
+                </div>
+            </div>
+            <div class="borderfx-row">
+                <div class="file-label">
+                    <label for="yellowBorderSound" class="upload-btn small-btn">🔊 撞墙音效</label>
+                    <input type="file" id="yellowBorderSound" accept="audio/*" style="display:none;">
+                </div>
+            </div>
+        </div>
+
+        <button id="startBtn">▶ 开始游戏</button>
+
+        <!-- 蓝方控制 -->
+        <div class="player-controls">
+            <div class="file-label">
+                <label for="blueUpload" class="upload-btn">📁 上传蓝方图片</label>
+                <input type="file" id="blueUpload" accept="image/*" style="display:none;">
+            </div>
+            <div class="sound-row">
+                <div class="file-label">
+                    <label for="blueHitSound" class="upload-btn small-btn">🔊 受击音效</label>
+                    <input type="file" id="blueHitSound" accept="audio/*" style="display:none;">
+                </div>
+                <div class="file-label">
+                    <label for="bluePickupSound" class="upload-btn small-btn">🎵 拾取音效</label>
+                    <input type="file" id="bluePickupSound" accept="audio/*" style="display:none;">
+                </div>
+            </div>
+            <div class="hitfx-row">
+                <div class="file-label">
+                    <label for="blueHitImage" class="upload-btn small-btn">🖼 受击特效</label>
+                    <input type="file" id="blueHitImage" accept="image/*" style="display:none;">
+                </div>
+            </div>
+            <div class="borderfx-row">
+                <div class="file-label">
+                    <label for="blueBorderSound" class="upload-btn small-btn">🔊 撞墙音效</label>
+                    <input type="file" id="blueBorderSound" accept="audio/*" style="display:none;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+
+            // ---------- 音效系统 ----------
+            let audioCtx = null;
+            function initAudio() {
+                if (audioCtx) return;
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch(e) {
+                    console.log('无法创建音频上下文');
+                }
+            }
+
+            function playSound(square, type) {
+                if (!audioCtx) return;
+                let soundSrc;
+                if (type === 'hit') soundSrc = square.hitSoundSrc;
+                else if (type === 'pickup') soundSrc = square.pickupSoundSrc;
+                else if (type === 'border') soundSrc = square.borderSoundSrc;
+
+                if (soundSrc) {
+                    const audio = new Audio(soundSrc);
+                    audio.volume = 0.7;
+                    audio.play().catch(e => console.log('播放音效失败:', e));
+                } else {
+                    if (type === 'hit') playSynthHit();
+                    else if (type === 'pickup') playSynthPickup();
+                    else if (type === 'border') playSynthBorder();
+                }
+            }
+
+            function playSynthPickup() {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.exponentialRampToValueAtTime(440, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            function playSynthHit() {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.1);
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            function playSynthBorder() {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.05);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            }
+
+            document.body.addEventListener('click', initAudio, { once: true });
+
+            // ---------- 世界设置 ----------
+            const WORLD_SIZE = 50;
+            const SCALE = canvas.width / WORLD_SIZE;
+
+            const SQUARE_HALF = 4.8;
+            const BULLET_RADIUS = 0.5;
+            const KNIFE_RADIUS = 0.6;
+            const KNIFE_ORBIT_RADIUS = 6.5;
+            const KNIFE_ANGULAR_SPEED = 0.08;
+            const PICKUP_RADIUS = 1.4;
+            const BORDER_BOUNCE = 1.0;
+            const COLLISION_BOUNCE = 1.0;
+            const BULLET_SPEED = 0.2;
+            const PICKUP_LIFETIME = 600;
+            const SPAWN_INTERVAL_GUN = 800;
+            const SPAWN_INTERVAL_KNIFE = 700;
+            const MAX_HP = 5;
+            const INIT_SPEED = 0.2;
+            const HIT_FLASH_DURATION = 60;
+
+            // ---------- 环绕小刀类 ----------
+            class KnifeOrbit {
+                constructor(owner) {
+                    this.owner = owner;
+                    this.angle = Math.random() * Math.PI * 2;
+                    this.angularSpeed = KNIFE_ANGULAR_SPEED;
+                    this.orbitRadius = KNIFE_ORBIT_RADIUS;
+                    this.active = true;
+                }
+
+                update(opponent) {
+                    if (!gameStarted || !this.active) return;
+                    this.angle += this.angularSpeed;
+                    const knifeX = this.owner.x + Math.cos(this.angle) * this.orbitRadius;
+                    const knifeY = this.owner.y + Math.sin(this.angle) * this.orbitRadius;
+
+                    if (opponent && opponent.hp > 0) {
+                        const closestX = Math.max(opponent.left, Math.min(knifeX, opponent.right));
+                        const closestY = Math.max(opponent.top, Math.min(knifeY, opponent.bottom));
+                        const dx = knifeX - closestX;
+                        const dy = knifeY - closestY;
+                        if (dx * dx + dy * dy < KNIFE_RADIUS * KNIFE_RADIUS) {
+                            opponent.hp = Math.max(0, opponent.hp - 1);
+                            opponent.hitFlash = HIT_FLASH_DURATION;
+                            this.active = false;
+                            playSound(opponent, 'hit');
+                        }
+                    }
+                }
+
+                draw(ctx, scale) {
+                    if (!this.active) return;
+                    const knifeX = this.owner.x + Math.cos(this.angle) * this.orbitRadius;
+                    const knifeY = this.owner.y + Math.sin(this.angle) * this.orbitRadius;
+                    ctx.save();
+                    ctx.translate(knifeX * scale, knifeY * scale);
+                    ctx.rotate(this.angle + Math.PI / 4);
+                    ctx.fillStyle = '#c0c0c0';
+                    ctx.beginPath();
+                    ctx.moveTo(10, 0);
+                    ctx.lineTo(-4, -5);
+                    ctx.lineTo(-4, 5);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = '#555';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.fillStyle = '#8B4513';
+                    ctx.fillRect(-6, -2, 4, 4);
+                    ctx.restore();
+                }
+            }
+
+            class Square {
+                constructor(x, y, color) {
+                    this.x = x;
+                    this.y = y;
+                    this.vx = 0;
+                    this.vy = 0;
+                    this.half = SQUARE_HALF;
+                    this.color = color;
+                    this.hp = MAX_HP;
+                    this.hasGun = false;
+                    this.knives = [];
+                    this.image = null;
+                    this.imageName = null;
+                    this.hitSoundSrc = null;
+                    this.pickupSoundSrc = null;
+                    this.borderSoundSrc = null;
+                    this.hitFlash = 0;
+                    this.hitImage = null;
+                    this.hitImageSrc = null;
+                }
+
+                get left() { return this.x - this.half; }
+                get right() { return this.x + this.half; }
+                get top() { return this.y - this.half; }
+                get bottom() { return this.y + this.half; }
+
+                update(opponent, pickups, bullets) {
+                    if (!gameStarted) return;
+
+                    if (this.hitFlash > 0) this.hitFlash--;
+
+                    // ---- 移动与碰撞 ----
+                    this.x += this.vx;
+                    let xBounced = false;
+                    if (this.left < 0) { this.x = this.half; this.vx *= -BORDER_BOUNCE; xBounced = true; }
+                    else if (this.right > WORLD_SIZE) { this.x = WORLD_SIZE - this.half; this.vx *= -BORDER_BOUNCE; xBounced = true; }
+                    if (xBounced) playSound(this, 'border');
+
+                    if (opponent && opponent.hp > 0) {
+                        const xOL = this.right - opponent.left;
+                        const xOR = opponent.right - this.left;
+                        const yOT = this.bottom - opponent.top;
+                        const yOB = opponent.bottom - this.top;
+                        if (xOL > 0 && xOR > 0 && yOT > 0 && yOB > 0) {
+                            const xDepth = Math.min(xOL, xOR);
+                            const yDepth = Math.min(yOT, yOB);
+                            if (xDepth < yDepth) {
+                                if (xOL < xOR) { this.x -= xDepth/2; opponent.x += xDepth/2; }
+                                else { this.x += xDepth/2; opponent.x -= xDepth/2; }
+                                const temp = this.vx;
+                                this.vx = opponent.vx * COLLISION_BOUNCE;
+                                opponent.vx = temp * COLLISION_BOUNCE;
+                            } else {
+                                if (yOT < yOB) { this.y -= yDepth/2; opponent.y += yDepth/2; }
+                                else { this.y += yDepth/2; opponent.y -= yDepth/2; }
+                                const temp = this.vy;
+                                this.vy = opponent.vy * COLLISION_BOUNCE;
+                                opponent.vy = temp * COLLISION_BOUNCE;
+                            }
+                        }
+                    }
+
+                    this.y += this.vy;
+                    let yBounced = false;
+                    if (this.top < 0) { this.y = this.half; this.vy *= -BORDER_BOUNCE; yBounced = true; }
+                    else if (this.bottom > WORLD_SIZE) { this.y = WORLD_SIZE - this.half; this.vy *= -BORDER_BOUNCE; yBounced = true; }
+                    if (yBounced) playSound(this, 'border');
+
+                    if (opponent && opponent.hp > 0) {
+                        const xOL = this.right - opponent.left;
+                        const xOR = opponent.right - this.left;
+                        const yOT = this.bottom - opponent.top;
+                        const yOB = opponent.bottom - this.top;
+                        if (xOL > 0 && xOR > 0 && yOT > 0 && yOB > 0) {
+                            const xDepth = Math.min(xOL, xOR);
+                            const yDepth = Math.min(yOT, yOB);
+                            if (xDepth < yDepth) {
+                                if (xOL < xOR) { this.x -= xDepth/2; opponent.x += xDepth/2; }
+                                else { this.x += xDepth/2; opponent.x -= xDepth/2; }
+                                const temp = this.vx;
+                                this.vx = opponent.vx * COLLISION_BOUNCE;
+                                opponent.vx = temp * COLLISION_BOUNCE;
+                            } else {
+                                if (yOT < yOB) { this.y -= yDepth/2; opponent.y += yDepth/2; }
+                                else { this.y += yDepth/2; opponent.y -= yDepth/2; }
+                                const temp = this.vy;
+                                this.vy = opponent.vy * COLLISION_BOUNCE;
+                                opponent.vy = temp * COLLISION_BOUNCE;
+                            }
+                        }
+                    }
+
+                    // ---- 更新所有小刀 ----
+                    for (let i = this.knives.length - 1; i >= 0; i--) {
+                        this.knives[i].update(opponent);
+                        if (!this.knives[i].active) {
+                            this.knives.splice(i, 1);
+                        }
+                    }
+
+                    // ---- 道具拾取 ----
+                    for (let i = pickups.length - 1; i >= 0; i--) {
+                        const p = pickups[i];
+                        const dx = p.x - this.x;
+                        const dy = p.y - this.y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < this.half + p.radius) {
+                            if (p.type === 'gun' && !this.hasGun) {
+                                this.hasGun = true;
+                                pickups.splice(i, 1);
+                                playSound(this, 'pickup');
+                            } else if (p.type === 'knife') {
+                                this.knives.push(new KnifeOrbit(this));
+                                pickups.splice(i, 1);
+                                playSound(this, 'pickup');
+                            }
+                        }
+                    }
+
+                    // ---- 枪械射击 ----
+                    if (this.hasGun && opponent && opponent.hp > 0) {
+                        const dx = opponent.x - this.x;
+                        const dy = opponent.y - this.y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist > 0.001) {
+                            const nx = dx / dist;
+                            const ny = dy / dist;
+                            bullets.push(new Bullet(
+                                this.x + nx * (this.half + 0.3),
+                                this.y + ny * (this.half + 0.3),
+                                nx * BULLET_SPEED,
+                                ny * BULLET_SPEED,
+                                this
+                            ));
+                            this.hasGun = false;
+                        }
+                    }
+                }
+
+                draw(ctx, scale) {
+                    ctx.save();
+                    ctx.translate(this.x * scale, this.y * scale);
+                    const side = this.half * 2 * scale;
+
+                    // 绘制受击特效图片或正常图像
+                    if (this.hitFlash > 0 && this.hitImage) {
+                        ctx.drawImage(this.hitImage, -side/2, -side/2, side, side);
+                        const progress = this.hitFlash / HIT_FLASH_DURATION;
+                        ctx.globalAlpha = 1 - progress;
+                        if (this.image) {
+                            ctx.drawImage(this.image, -side/2, -side/2, side, side);
+                        } else {
+                            ctx.fillStyle = this.color;
+                            ctx.fillRect(-side/2, -side/2, side, side);
+                        }
+                        ctx.globalAlpha = 1.0;
+                    } else {
+                        if (this.image) {
+                            ctx.drawImage(this.image, -side/2, -side/2, side, side);
+                        } else {
+                            ctx.fillStyle = this.color;
+                            ctx.fillRect(-side/2, -side/2, side, side);
+                        }
+                        // 红色闪烁（无特效图时的备用效果）
+                        if (this.hitFlash > 0 && !this.hitImage) {
+                            const alpha = (this.hitFlash / HIT_FLASH_DURATION) * 0.7;
+                            ctx.fillStyle = `rgba(255, 0, 0, ${alpha})`;
+                            ctx.fillRect(-side/2, -side/2, side, side);
+                        }
+                    }
+
+                    // 边框（保留，无高光方块）
+                    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-side/2, -side/2, side, side);
+
+                    // 武器图标
+                    if (this.hasGun) {
+                        ctx.save();
+                        ctx.translate(side*0.4, -side*0.4);
+                        ctx.rotate(Math.PI / 4);
+                        ctx.fillStyle = '#555';
+                        ctx.fillRect(-10, -3, 16, 6);
+                        ctx.fillRect(4, -6, 4, 12);
+                        ctx.fillStyle = '#333';
+                        ctx.fillRect(-8, -2, 12, 4);
+                        ctx.restore();
+                    }
+                    ctx.restore();
+
+                    // 绘制所有环绕小刀
+                    for (const knife of this.knives) {
+                        knife.draw(ctx, scale);
+                    }
+                }
+            }
+
+            // ---------- 道具类 ----------
+            class Pickup {
+                constructor(x, y, type) {
+                    this.x = x;
+                    this.y = y;
+                    this.radius = PICKUP_RADIUS;
+                    this.lifetime = PICKUP_LIFETIME;
+                    this.type = type;
+                }
+                update() { return --this.lifetime > 0; }
+                draw(ctx, scale) {
+                    const alpha = Math.min(1, this.lifetime / 30);
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.translate(this.x * scale, this.y * scale);
+                    if (this.type === 'gun') {
+                        ctx.rotate(Math.PI / 4);
+                        ctx.fillStyle = '#e0c070';
+                        ctx.fillRect(-14, -4, 22, 8);
+                        ctx.fillRect(6, -8, 5, 16);
+                        ctx.fillStyle = '#b09040';
+                        ctx.fillRect(-12, -3, 18, 6);
+                    } else if (this.type === 'knife') {
+                        ctx.fillStyle = '#c0c0c0';
+                        ctx.beginPath();
+                        ctx.moveTo(10, 0);
+                        ctx.lineTo(-4, -5);
+                        ctx.lineTo(-4, 5);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.strokeStyle = '#555';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                        ctx.fillStyle = '#8B4513';
+                        ctx.fillRect(-6, -2, 4, 4);
+                    }
+                    ctx.restore();
+                    ctx.beginPath();
+                    ctx.arc(this.x * scale, this.y * scale, (this.radius+0.5)*scale, 0, Math.PI*2);
+                    ctx.strokeStyle = `rgba(255,255,200,${alpha*0.7})`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+
+            class Bullet {
+                constructor(x, y, vx, vy, owner) {
+                    this.x = x;
+                    this.y = y;
+                    this.vx = vx;
+                    this.vy = vy;
+                    this.radius = BULLET_RADIUS;
+                    this.owner = owner;
+                    this.active = true;
+                }
+                update(squares) {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    if (this.x - this.radius < 0 || this.x + this.radius > WORLD_SIZE ||
+                        this.y - this.radius < 0 || this.y + this.radius > WORLD_SIZE) {
+                        this.active = false;
+                        return;
+                    }
+                    for (const sq of squares) {
+                        if (sq === this.owner || sq.hp <= 0) continue;
+                        const closestX = Math.max(sq.left, Math.min(this.x, sq.right));
+                        const closestY = Math.max(sq.top, Math.min(this.y, sq.bottom));
+                        const dx = this.x - closestX;
+                        const dy = this.y - closestY;
+                        if (dx*dx + dy*dy < this.radius * this.radius) {
+                            sq.hp = Math.max(0, sq.hp - 1);
+                            sq.hitFlash = HIT_FLASH_DURATION;
+                            this.active = false;
+                            playSound(sq, 'hit');
+                            break;
+                        }
+                    }
+                }
+                draw(ctx, scale) {
+                    ctx.beginPath();
+                    ctx.arc(this.x * scale, this.y * scale, this.radius * scale, 0, Math.PI*2);
+                    ctx.fillStyle = '#ffdd44';
+                    ctx.fill();
+                    ctx.strokeStyle = '#ff8800';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+            }
+
+            // ---------- 游戏状态 ----------
+            let gameStarted = false;
+            let gameOver = false;
+            let winnerText = '';
+            let yellowSquare, blueSquare;
+            const squares = [];
+            const pickups = [];
+            const bullets = [];
+            let gunSpawnTimer = 0;
+            let knifeSpawnTimer = 0;
+
+            function initGame() {
+                let oldYellow = null, oldBlue = null;
+                if (yellowSquare) {
+                    oldYellow = {
+                        image: yellowSquare.image,
+                        imageName: yellowSquare.imageName,
+                        hitSoundSrc: yellowSquare.hitSoundSrc,
+                        pickupSoundSrc: yellowSquare.pickupSoundSrc,
+                        borderSoundSrc: yellowSquare.borderSoundSrc,
+                        hitImage: yellowSquare.hitImage,
+                        hitImageSrc: yellowSquare.hitImageSrc
+                    };
+                }
+                if (blueSquare) {
+                    oldBlue = {
+                        image: blueSquare.image,
+                        imageName: blueSquare.imageName,
+                        hitSoundSrc: blueSquare.hitSoundSrc,
+                        pickupSoundSrc: blueSquare.pickupSoundSrc,
+                        borderSoundSrc: blueSquare.borderSoundSrc,
+                        hitImage: blueSquare.hitImage,
+                        hitImageSrc: blueSquare.hitImageSrc
+                    };
+                }
+
+                squares.length = 0;
+                pickups.length = 0;
+                bullets.length = 0;
+                gameOver = false;
+                winnerText = '';
+                gameStarted = false;
+                document.getElementById('message').style.display = 'none';
+                document.getElementById('startBtn').textContent = '▶ 开始游戏';
+                document.getElementById('startBtn').disabled = false;
+
+                yellowSquare = new Square(8, WORLD_SIZE/2, '#ffcc00');
+                blueSquare = new Square(WORLD_SIZE-8, WORLD_SIZE/2, '#3399ff');
+
+                if (oldYellow) {
+                    yellowSquare.image = oldYellow.image;
+                    yellowSquare.imageName = oldYellow.imageName;
+                    yellowSquare.hitSoundSrc = oldYellow.hitSoundSrc;
+                    yellowSquare.pickupSoundSrc = oldYellow.pickupSoundSrc;
+                    yellowSquare.borderSoundSrc = oldYellow.borderSoundSrc;
+                    yellowSquare.hitImage = oldYellow.hitImage;
+                    yellowSquare.hitImageSrc = oldYellow.hitImageSrc;
+                }
+                if (oldBlue) {
+                    blueSquare.image = oldBlue.image;
+                    blueSquare.imageName = oldBlue.imageName;
+                    blueSquare.hitSoundSrc = oldBlue.hitSoundSrc;
+                    blueSquare.pickupSoundSrc = oldBlue.pickupSoundSrc;
+                    blueSquare.borderSoundSrc = oldBlue.borderSoundSrc;
+                    blueSquare.hitImage = oldBlue.hitImage;
+                    blueSquare.hitImageSrc = oldBlue.hitImageSrc;
+                }
+
+                const angle1 = Math.random() * Math.PI * 2;
+                const angle2 = Math.random() * Math.PI * 2;
+                yellowSquare.vx = Math.cos(angle1) * INIT_SPEED;
+                yellowSquare.vy = Math.sin(angle1) * INIT_SPEED;
+                blueSquare.vx = Math.cos(angle2) * INIT_SPEED;
+                blueSquare.vy = Math.sin(angle2) * INIT_SPEED;
+
+                squares.push(yellowSquare, blueSquare);
+                gunSpawnTimer = SPAWN_INTERVAL_GUN;
+                knifeSpawnTimer = SPAWN_INTERVAL_KNIFE;
+                updateUI();
+            }
+
+            function updateUI() {
+                document.getElementById('yellowHearts').innerHTML = '❤️'.repeat(yellowSquare.hp);
+                document.getElementById('blueHearts').innerHTML = '❤️'.repeat(blueSquare.hp);
+            }
+
+            function spawnPickup(type) {
+                const margin = 5.5;
+                const x = margin + Math.random() * (WORLD_SIZE - 2 * margin);
+                const y = margin + Math.random() * (WORLD_SIZE - 2 * margin);
+                pickups.push(new Pickup(x, y, type));
+            }
+
+            function getDisplayName(square) {
+                if (!square.imageName) return (square === yellowSquare ? '黄方' : '蓝方');
+                const lastDot = square.imageName.lastIndexOf('.');
+                return lastDot > 0 ? square.imageName.substring(0, lastDot) : square.imageName;
+            }
+
+            function checkGameOver() {
+                if (yellowSquare.hp <= 0) {
+                    gameOver = true;
+                    winnerText = getDisplayName(blueSquare) + ' 获胜！';
+                    document.getElementById('message').textContent = winnerText;
+                    document.getElementById('message').style.display = 'block';
+                    document.getElementById('startBtn').textContent = '🔄 重新开始';
+                    document.getElementById('startBtn').disabled = false;
+                } else if (blueSquare.hp <= 0) {
+                    gameOver = true;
+                    winnerText = getDisplayName(yellowSquare) + ' 获胜！';
+                    document.getElementById('message').textContent = winnerText;
+                    document.getElementById('message').style.display = 'block';
+                    document.getElementById('startBtn').textContent = '🔄 重新开始';
+                    document.getElementById('startBtn').disabled = false;
+                }
+            }
+
+            function update() {
+                if (!gameStarted || gameOver) return;
+
+                gunSpawnTimer--;
+                if (gunSpawnTimer <= 0) {
+                    spawnPickup('gun');
+                    gunSpawnTimer = SPAWN_INTERVAL_GUN;
+                }
+                knifeSpawnTimer--;
+                if (knifeSpawnTimer <= 0) {
+                    spawnPickup('knife');
+                    knifeSpawnTimer = SPAWN_INTERVAL_KNIFE;
+                }
+
+                for (let i = pickups.length - 1; i >= 0; i--) {
+                    if (!pickups[i].update()) pickups.splice(i, 1);
+                }
+
+                yellowSquare.update(blueSquare, pickups, bullets);
+                blueSquare.update(yellowSquare, pickups, bullets);
+
+                for (let i = bullets.length - 1; i >= 0; i--) {
+                    bullets[i].update(squares);
+                    if (!bullets[i].active) bullets.splice(i, 1);
+                }
+
+                checkGameOver();
+                updateUI();
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.strokeStyle = '#667';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(0, 0, canvas.width, canvas.height);
+
+                for (const p of pickups) p.draw(ctx, SCALE);
+                for (const b of bullets) b.draw(ctx, SCALE);
+                for (const sq of squares) sq.draw(ctx, SCALE);
+
+                if (gameOver) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.font = 'bold 40px "Arial"';
+                    ctx.fillStyle = 'white';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(winnerText, canvas.width/2, canvas.height/2);
+                }
+            }
+
+            function gameLoop() {
+                update();
+                draw();
+                requestAnimationFrame(gameLoop);
+            }
+
+            // ---------- 文件上传处理 ----------
+            function loadImage(file, targetSquare) {
+                if (!file) return;
+                targetSquare.imageName = file.name;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => { targetSquare.image = img; };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            function loadAudio(file, targetSquare, type) {
+                if (!file) return;
+                let oldSrc;
+                if (type === 'hit') oldSrc = targetSquare.hitSoundSrc;
+                else if (type === 'pickup') oldSrc = targetSquare.pickupSoundSrc;
+                else if (type === 'border') oldSrc = targetSquare.borderSoundSrc;
+
+                if (oldSrc) URL.revokeObjectURL(oldSrc);
+                const blobUrl = URL.createObjectURL(file);
+                if (type === 'hit') targetSquare.hitSoundSrc = blobUrl;
+                else if (type === 'pickup') targetSquare.pickupSoundSrc = blobUrl;
+                else if (type === 'border') targetSquare.borderSoundSrc = blobUrl;
+            }
+
+            function loadHitImage(file, targetSquare) {
+                if (!file) return;
+                if (targetSquare.hitImageSrc) URL.revokeObjectURL(targetSquare.hitImageSrc);
+                const blobUrl = URL.createObjectURL(file);
+                targetSquare.hitImageSrc = blobUrl;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => { targetSquare.hitImage = img; };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            // 图片上传绑定
+            document.getElementById('yellowUpload').addEventListener('change', (e) => {
+                if (e.target.files[0] && yellowSquare) loadImage(e.target.files[0], yellowSquare);
+            });
+            document.getElementById('blueUpload').addEventListener('change', (e) => {
+                if (e.target.files[0] && blueSquare) loadImage(e.target.files[0], blueSquare);
+            });
+
+            // 音效上传绑定
+            document.getElementById('yellowHitSound').addEventListener('change', (e) => {
+                if (e.target.files[0] && yellowSquare) loadAudio(e.target.files[0], yellowSquare, 'hit');
+            });
+            document.getElementById('yellowPickupSound').addEventListener('change', (e) => {
+                if (e.target.files[0] && yellowSquare) loadAudio(e.target.files[0], yellowSquare, 'pickup');
+            });
+            document.getElementById('blueHitSound').addEventListener('change', (e) => {
+                if (e.target.files[0] && blueSquare) loadAudio(e.target.files[0], blueSquare, 'hit');
+            });
+            document.getElementById('bluePickupSound').addEventListener('change', (e) => {
+                if (e.target.files[0] && blueSquare) loadAudio(e.target.files[0], blueSquare, 'pickup');
+            });
+
+            document.getElementById('yellowBorderSound').addEventListener('change', (e) => {
+                if (e.target.files[0] && yellowSquare) loadAudio(e.target.files[0], yellowSquare, 'border');
+            });
+            document.getElementById('blueBorderSound').addEventListener('change', (e) => {
+                if (e.target.files[0] && blueSquare) loadAudio(e.target.files[0], blueSquare, 'border');
+            });
+
+            document.getElementById('yellowHitImage').addEventListener('change', (e) => {
+                if (e.target.files[0] && yellowSquare) loadHitImage(e.target.files[0], yellowSquare);
+            });
+            document.getElementById('blueHitImage').addEventListener('change', (e) => {
+                if (e.target.files[0] && blueSquare) loadHitImage(e.target.files[0], blueSquare);
+            });
+
+            document.querySelectorAll('.upload-btn').forEach(label => {
+                label.addEventListener('click', (e) => {
+                    const forAttr = label.getAttribute('for');
+                    if (forAttr) {
+                        const input = document.getElementById(forAttr);
+                        if (input) input.click();
+                    }
+                });
+            });
+
+            document.getElementById('startBtn').addEventListener('click', () => {
+                if (gameOver) {
+                    initGame();
+                } else if (!gameStarted) {
+                    gameStarted = true;
+                    document.getElementById('startBtn').textContent = '⏸ 比赛中...';
+                    document.getElementById('startBtn').disabled = true;
+                }
+            });
+
+            initGame();
+            gameLoop();
+        })();
+    </script>
+</body>
+</html>
